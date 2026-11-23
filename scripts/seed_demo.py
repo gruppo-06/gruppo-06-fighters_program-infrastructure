@@ -76,9 +76,9 @@ def ensure_deck(token, name, faction, subcards):
     return deck["id"]
 
 
-def play(challenger, opponent, mode):
+def play(challenger, opponent):
     _, match = call("POST", "/matches", {"opponentNickname": opponent["nickname"],
-                                         "deckId": challenger["deck"], "mode": mode}, challenger["token"])
+                                         "deckId": challenger["deck"]}, challenger["token"])
     call("POST", f"/matches/{match['id']}/accept", {"deckId": opponent["deck"]}, opponent["token"])
 
 
@@ -91,9 +91,9 @@ def main():
     sara, marco, giulia, luca = (players[name] for name in ("sara", "marco", "giulia", "luca"))
     _, history = call("GET", "/matches/history", token=sara["token"])
     if not history["content"]:
-        play(sara, marco, "BASE")
-        play(sara, marco, "ADVANCED")
-        play(giulia, luca, "ADVANCED")
+        play(sara, marco)
+        play(marco, sara)
+        play(giulia, luca)
     _, requests = call("GET", "/me/friends/requests", token=sara["token"])
     _, friends = call("GET", "/me/friends", token=sara["token"])
     if requests is not None and not requests["outgoing"] and not friends:

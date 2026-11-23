@@ -47,7 +47,7 @@ Logs and local state (generated JWT key, card illustrations) are in `~/.local/sh
 | giulia | `giulia@fighters.demo` | Vento dell'Ovest (Panamericana) |
 | luca | `luca@fighters.demo` | Lama d'Oriente (Euroatlantica) |
 
-Password of every demo player: `fighters-demo-1`. The seed also plays three matches (one base, two advanced) and
+Password of every demo player: `fighters-demo-1`. The seed also plays three matches and
 leaves a pending friend request from sara to marco. The admin account is created only if `ADMIN_PASSWORD` is set in
 `.env`.
 
@@ -73,4 +73,3 @@ applies the missing migrations at startup.
 
 - Tests of the backend must never point at this database (port 5432 by default): they leave test users behind.
   Use another database or port for them.
-- The advanced mode is enabled by default here (`GAME_ADVANCED_ENABLED=true`); in the backend it is off unless set.
