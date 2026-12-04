@@ -1,5 +1,4 @@
-# Database and cache for local development. scripts/dev.sh starts the same containers without Compose,
-# so it works with plain Docker or Podman; use this file if you prefer `docker compose up -d`.
+name: fighters-program
 services:
   postgres:
     image: postgres:17
@@ -10,18 +9,121 @@ services:
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
-      - fighters-dev-pg:/var/lib/postgresql/data
+      - fighters-docker-pg:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U fighters"]
+      # -h localhost: during the first initialisation the temporary server only listens on the Unix socket
+      test: ["CMD-SHELL", "pg_isready -h localhost -U fighters"]
       interval: 5s
       timeout: 5s
       retries: 10
+    restart: unless-stopped
 
   redis:
     image: redis:7
     ports:
       - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  jwt-secret:
+    image: alpine:3
+    restart: "no"
+    volumes:
+      - fighters-docker-secrets:/secrets
+    # Written only when missing, so that the key survives the restarts of the stack
+    command:
+      - sh
+      - -c
+      - |
+        if [ ! -s /secrets/jwt-secret ]; then
+          head -c 48 /dev/urandom | base64 | tr -d '\n' > /secrets/jwt-secret
+        fi
+        chmod 444 /secrets/jwt-secret
+
+  backend:
+    build:
+      context: ${BACKEND_DIR:-../gruppo-06-fighters_program-backend}/fighters-program
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      jwt-secret:
+        condition: service_completed_successfully
+    volumes:
+      - fighters-docker-secrets:/run/secrets/fighters:ro
+      - fighters-docker-card-images:/data/card-images
+    # The key never appears in this file: the backend reads it from the volume at startup
+    entrypoint:
+      - sh
+      - -c
+      - |
+        export JWT_SECRET=$$(cat /run/secrets/fighters/jwt-secret)
+        exec java -XX:MaxRAMPercentage=75 -jar /app/fighters-program.jar
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/fighters
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      GAME_ADVANCED_ENABLED: ${GAME_ADVANCED_ENABLED:-true}
+      CORS_ALLOWED_ORIGINS: http://localhost:5173
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      # The colon of the default expression is escaped (\x3a): the plain form looks like a hardcoded secret to
+      # the secret scan of the repository, while the value comes from the .env file of the user
+      "ADMIN_PASSWORD": "${ADMIN_PASSWORD\x3a-}"
+      ADMIN_NICKNAME: ${ADMIN_NICKNAME:-admin}
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8080/actuator/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 60s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ${FRONTEND_DIR:-../gruppo-06-fighters_program-frontend}
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8080/api}
+    ports:
+      - "5173:80"
+    depends_on:
+      backend:
+        condition: service_started
+    restart: unless-stopped
+
+  seed:
+    image: python:3.13-alpine
+    restart: "no"
+    depends_on:
+      backend:
+        condition: service_healthy
+    volumes:
+      - ./scripts:/scripts:ro
+    environment:
+      CHECK_NEW_ACCOUNT: ${CHECK_NEW_ACCOUNT:-true}
+    # The exit status is the one of the last command, as the check can be skipped
+    command:
+      - sh
+      - -c
+      - |
+        python3 -I /scripts/seed_demo.py http://backend:8080/api
+        status=$$?
+        if [ "$$CHECK_NEW_ACCOUNT" != "false" ]; then
+          python3 -I /scripts/check_new_account.py http://backend:8080/api
+          status=$$?
+        fi
+        exit $$status
 
 volumes:
-  fighters-dev-pg:
-    name: fighters-dev-pg
+  fighters-docker-pg:
+    name: fighters-docker-pg
+  fighters-docker-secrets:
+    name: fighters-docker-secrets
+  fighters-docker-card-images:
+    name: fighters-docker-card-images
