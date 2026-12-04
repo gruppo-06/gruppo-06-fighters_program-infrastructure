@@ -1,5 +1,5 @@
-"""Creates the demo data through the backend API: four players, their decks with sub-cards,
-a few finished matches and a pending friend request. Safe to run twice: it skips what exists.
+"""Creates the demo data through the backend API: four players, their decks with sub-cards and two of
+their effect cards, a few finished matches (one base, two advanced) and a pending friend request. Safe to run twice: it skips what exists.
 
 Usage: python3 scripts/seed_demo.py [API base URL, default http://localhost:8080/api]
 """
@@ -26,6 +26,7 @@ ALTERNATIVE_SUBCARDS = {
     "Sentinelle": ["SC02", "SC06", "SC09"],
 }
 SLOTS = {"Comune": 3, "Rara": 2, "Epica": 1, "Leggendaria": 0}
+DECK_EFFECT_CARDS = 2
 PLAYERS = [
     ("sara", "Furia del Sud", "Africana", BEST_SUBCARDS),
     ("marco", "Muro d'Acciaio", "Eurasiatica", ALTERNATIVE_SUBCARDS),
@@ -70,16 +71,22 @@ def ensure_deck(token, name, faction, subcards):
     picked += [card for card in owned if card["rarity"] == "Comune"][:8]
     cards = [{"cardId": card["cardId"], "copies": 1,
               "subcards": subcards[card["fighterClass"]][:SLOTS[card["rarity"]]]} for card in picked]
-    status, deck = call("POST", "/me/decks", {"name": name, "cards": cards}, token)
+    _, effects = call("GET", "/me/effect-cards", token=token)
+    chosen_effects = [effect["code"] for effect in effects][:DECK_EFFECT_CARDS]
+    status, deck = call("POST", "/me/decks", {"name": name, "cards": cards, "effects": chosen_effects}, token)
     if status != 201:
         raise SystemExit(f"Deck {name} rejected with HTTP {status}")
     return deck["id"]
 
 
-def play(challenger, opponent):
-    _, match = call("POST", "/matches", {"opponentNickname": opponent["nickname"],
-                                         "deckId": challenger["deck"]}, challenger["token"])
-    call("POST", f"/matches/{match['id']}/accept", {"deckId": opponent["deck"]}, opponent["token"])
+def play(challenger, opponent, mode):
+    status, match = call("POST", "/matches", {"opponentNickname": opponent["nickname"],
+                                              "deckId": challenger["deck"], "mode": mode}, challenger["token"])
+    if status != 201:
+        raise SystemExit(f"Challenge from {challenger['nickname']} rejected with HTTP {status}")
+    status, _ = call("POST", f"/matches/{match['id']}/accept", {"deckId": opponent["deck"]}, opponent["token"])
+    if status != 200:
+        raise SystemExit(f"Challenge accepted by {opponent['nickname']} failed with HTTP {status}")
 
 
 def main():
@@ -91,9 +98,9 @@ def main():
     sara, marco, giulia, luca = (players[name] for name in ("sara", "marco", "giulia", "luca"))
     _, history = call("GET", "/matches/history", token=sara["token"])
     if not history["content"]:
-        play(sara, marco)
-        play(marco, sara)
-        play(giulia, luca)
+        play(sara, marco, "BASE")
+        play(marco, sara, "ADVANCED")
+        play(giulia, luca, "ADVANCED")
     _, requests = call("GET", "/me/friends/requests", token=sara["token"])
     _, friends = call("GET", "/me/friends", token=sara["token"])
     if requests is not None and not requests["outgoing"] and not friends:
