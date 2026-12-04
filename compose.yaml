@@ -71,9 +71,7 @@ services:
       GAME_ADVANCED_ENABLED: ${GAME_ADVANCED_ENABLED:-true}
       CORS_ALLOWED_ORIGINS: http://localhost:5173
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
-      # The colon of the default expression is escaped (\x3a): the plain form looks like a hardcoded secret to
-      # the secret scan of the repository, while the value comes from the .env file of the user
-      "ADMIN_PASSWORD": "${ADMIN_PASSWORD\x3a-}"
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       ADMIN_NICKNAME: ${ADMIN_NICKNAME:-admin}
     ports:
       - "8080:8080"
