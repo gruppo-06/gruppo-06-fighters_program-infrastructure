@@ -11,11 +11,46 @@ laboratorio_integrato_its/
 
 ## Requirements
 
-- Docker **or** Podman (the script uses whichever it finds)
-- Java 21 (the backend runs with its Maven wrapper) and Node.js 24 (the frontend)
-- `python3`, `curl`, `openssl`, `ss` (standard on Linux)
+- Docker path (`docker compose up --build`): only Docker **or** Podman, with compose
+- `scripts/dev.sh` path: Docker or Podman (the script uses whichever it finds), plus Java 21 (the backend runs with its
+  Maven wrapper), Node.js 24 (the frontend), `python3`, `curl`, `openssl` and `ss` (standard on Linux)
 
-## Start everything
+## Start the whole game with Docker
+
+```bash
+docker compose up --build
+```
+
+With Podman, run `podman compose up --build` instead.
+
+The game needs only Docker or Podman with compose, and the three repositories cloned side by side as in the tree above
+(otherwise set `BACKEND_DIR` and `FRONTEND_DIR` in `.env`). The first build takes several minutes, because Maven and npm
+download their dependencies.
+
+Once the containers are up:
+
+- game: `http://localhost:5173` (player area: `http://localhost:5173/app`)
+- API: `http://localhost:8080/api`, Swagger at `http://localhost:8080/swagger-ui.html`
+
+The `seed` service creates the demo players of the [Demo data](#demo-data) section and then runs the
+[new account check](#new-account-check). Its output is in `docker compose logs seed`. Set `CHECK_NEW_ACCOUNT=false` in
+`.env` to skip the check. The JWT key is generated once into the `fighters-docker-secrets` volume and reused by the
+following starts.
+
+The frontend API URL (`VITE_API_URL`) is fixed at build time: after changing it in `.env`, run `docker compose up --build`
+again.
+
+| Command | What it does |
+|---|---|
+| `docker compose up --build -d` | Build and start everything in the background |
+| `docker compose logs -f backend` | Follow the backend log (`docker compose logs seed` shows the seed and check output) |
+| `docker compose down` | Stop the containers (data kept) |
+| `docker compose down -v` | Stop the containers and delete the database, the card illustrations and the JWT key |
+
+Docker and `scripts/dev.sh` use the same ports (5173, 8080 and the database and cache ports), so stop one before
+starting the other.
+
+## Development with hot reload (scripts/dev.sh)
 
 ```bash
 cp .env.example .env        # optional: change ports, admin account, paths
@@ -38,7 +73,6 @@ Run it again at any time: what is already running or already seeded is skipped.
 | `scripts/dev.sh db:dump` | Rewrite `database/demo/fighters-demo.sql` from the running database |
 
 Logs and local state (generated JWT key, card illustrations) are in `~/.local/share/fighters-dev/`.
-`compose.yaml` describes the same database and cache if you prefer `docker compose up -d`.
 
 ## Demo data
 
