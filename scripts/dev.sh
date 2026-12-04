@@ -6,6 +6,7 @@
 #   scripts/dev.sh stop         stop backend, frontend and containers (data kept)
 #   scripts/dev.sh reset        stop and delete the database volume and local state
 #   scripts/dev.sh seed         (re)create the demo players, decks, matches and friends
+#   scripts/dev.sh check        register a new player and check it against the rulebook values
 #   scripts/dev.sh db:dump      write database/demo/fighters-demo.sql from the running database
 #   scripts/dev.sh db:restore   load database/demo/fighters-demo.sql into an empty database and start
 set -euo pipefail
@@ -86,6 +87,8 @@ stop_apps() {
 
 seed() { python3 "$ROOT/scripts/seed_demo.py" "$API_URL"; }
 
+check_new_account() { python3 "$ROOT/scripts/check_new_account.py" "$API_URL"; }
+
 case "${1:-start}" in
   start)
     containers_up
@@ -105,6 +108,7 @@ case "${1:-start}" in
     rm -rf "$STATE_DIR"
     ;;
   seed) seed ;;
+  check) check_new_account ;;
   db:dump)
     containers_up
     $ENGINE exec $PG pg_dump -U fighters --no-owner --no-privileges fighters > "$DUMP"
@@ -119,5 +123,5 @@ case "${1:-start}" in
     frontend_up
     echo "Database della demo caricato. Pronto: http://localhost:5173/app"
     ;;
-  *) echo "uso: $0 start|stop|reset|seed|db:dump|db:restore"; exit 2 ;;
+  *) echo "uso: $0 start|stop|reset|seed|check|db:dump|db:restore"; exit 2 ;;
 esac
