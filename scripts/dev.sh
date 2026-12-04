@@ -58,6 +58,7 @@ backend_up() {
     SPRING_DATA_REDIS_PORT="$REDIS_PORT" \
     CARD_IMAGES_LOCATION="${CARD_IMAGES_LOCATION:-$STATE_DIR/card-images}" \
     ADMIN_EMAIL="${ADMIN_EMAIL:-}" ADMIN_PASSWORD="${ADMIN_PASSWORD:-}" ADMIN_NICKNAME="${ADMIN_NICKNAME:-admin}" \
+    GAME_ADVANCED_ENABLED="${GAME_ADVANCED_ENABLED:-true}" \
     setsid nohup sh ./mvnw -q -pl application -am spring-boot:run > "$STATE_DIR/backend.log" 2>&1 &) </dev/null >/dev/null 2>&1
   until curl -sf http://localhost:8080/actuator/health >/dev/null; do
     if grep -q "APPLICATION FAILED\|BUILD FAILURE" "$STATE_DIR/backend.log" 2>/dev/null; then
