@@ -2,7 +2,7 @@
 # Development environment of Fighters Program: Postgres and Redis in containers (Docker or Podman),
 # backend and frontend run from the sibling repositories.
 #
-#   scripts/dev.sh start        start everything and seed the demo players
+#   scripts/dev.sh start        start everything, seed the demo players and check a new account
 #   scripts/dev.sh stop         stop backend, frontend and containers (data kept)
 #   scripts/dev.sh reset        stop and delete the database volume and local state
 #   scripts/dev.sh seed         (re)create the demo players, decks, matches and friends
@@ -96,7 +96,13 @@ case "${1:-start}" in
     backend_up
     frontend_up
     seed
+    check_status=0
+    if [ "${CHECK_NEW_ACCOUNT:-true}" != false ]; then check_new_account || check_status=$?; fi
     echo "Pronto: http://localhost:5173/app  (Swagger: http://localhost:8080/swagger-ui.html)"
+    if [ "$check_status" -ne 0 ]; then
+      echo "Attenzione: un nuovo account non rispetta il regolamento (vedi sopra)"
+      exit "$check_status"
+    fi
     ;;
   stop)
     stop_apps
